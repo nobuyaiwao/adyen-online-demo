@@ -93,6 +93,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     currency,
                 },
                 countryCode,
+                supportedNetworks: ["visa", "amex"],
                 isExpress: true,
                 requiredShippingContactFields: ["postalAddress"],
                 onClick: (resolve, reject) => {
