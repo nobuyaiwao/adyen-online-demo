@@ -32,6 +32,36 @@ const getQueryParam = (param) => {
     return urlParams.get(param);
 };
 
+// 🔹 Zero-decimal currencies (minor units === major units)
+const ZERO_DECIMAL_CURRENCIES = ["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"];
+
+// 🔹 Convert minor units (e.g. 100) to the Apple Pay decimal string (e.g. "1.00", or "100" for JPY)
+const toDecimalString = (value, currency) =>
+    ZERO_DECIMAL_CURRENCIES.includes(currency) ? String(value) : (value / 100).toFixed(2);
+
+// 🔹 Default recurringPaymentRequest for MPAN, prefilled from the amount/currency inputs
+const buildDefaultRecurringPaymentRequest = (amountValue, currency) => ({
+    paymentDescription: "Adyen demo recurring payment",
+    managementURL: "https://www.adyen.com/",
+    regularBilling: {
+        label: "Subscription",
+        amount: toDecimalString(amountValue, currency),
+        type: "final",
+        paymentTiming: "recurring",
+        recurringPaymentStartDate: new Date().toISOString(),
+        recurringPaymentIntervalUnit: "month",
+        recurringPaymentIntervalCount: 1
+    }
+});
+
+// 🔹 JSON has no Date type: revive date strings into Date objects for ApplePaySession
+const reviveBillingDates = (billing) => {
+    if (!billing) return;
+    ["recurringPaymentStartDate", "recurringPaymentEndDate"].forEach(key => {
+        if (billing[key]) billing[key] = new Date(billing[key]);
+    });
+};
+
 // 🔹 Function to initialize the Card Component
 document.addEventListener("DOMContentLoaded", async () => {
     console.log("DOM fully loaded and parsed.");
@@ -45,6 +75,34 @@ document.addEventListener("DOMContentLoaded", async () => {
         returnUrlField.placeholder = generateReturnUrl(reference);
     }
 
+    // 🔹 DPAN/MPAN token type wiring
+    const mpanConfig = document.getElementById("mpan-config");
+    const rprTextarea = document.getElementById("recurringPaymentRequestJson");
+
+    const fillDefaultRecurringPaymentRequest = () => {
+        const currency = document.getElementById("currency")?.value || "JPY";
+        const amountValue = parseInt(document.getElementById("amount")?.value || "100", 10);
+        rprTextarea.value = JSON.stringify(buildDefaultRecurringPaymentRequest(amountValue, currency), null, 2);
+    };
+
+    document.querySelectorAll('input[name="applePayTokenType"]').forEach(radio =>
+        radio.addEventListener("change", () => {
+            const isMpan = document.querySelector('input[name="applePayTokenType"]:checked')?.value === "MPAN";
+            mpanConfig.style.display = isMpan ? "block" : "none";
+
+            if (isMpan) {
+                // MPAN only makes sense when the payment method is stored with a recurring model
+                const storeCheckbox = document.getElementById("storePaymentMethod");
+                if (storeCheckbox) storeCheckbox.checked = true;
+                const modelSelect = document.getElementById("recurringProcessingModel");
+                if (modelSelect) modelSelect.value = "Subscription";
+                if (!rprTextarea.value.trim()) fillDefaultRecurringPaymentRequest();
+            }
+        })
+    );
+
+    document.getElementById("reset-rpr")?.addEventListener("click", fillDefaultRecurringPaymentRequest);
+
     const startPaymentButton = document.getElementById("start-payment");
     if (!startPaymentButton) {
         console.error("Start payment button not found!");
@@ -54,15 +112,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     startPaymentButton.addEventListener("click", async () => {
         console.log("Here we go! button clicked.");
 
-        document.querySelector(".input-container").style.display = "none";
-        startPaymentButton.style.display = "none";
-
         const countryCode = document.getElementById("countryCode")?.value || "JP";
         const currency = document.getElementById("currency")?.value || "JPY";
         const value = parseInt(document.getElementById("amount")?.value || "5000", 10);
         const reference = document.getElementById("reference")?.value;
         const returnUrl = document.getElementById("returnUrl")?.value || generateReturnUrl(reference);
-        const nativeThreeDS = document.getElementById("nativeThreeDS")?.checked ? "preferred" : undefined;
+        //const nativeThreeDS = document.getElementById("nativeThreeDS")?.checked ? "preferred" : undefined;
+        const isMpan = document.querySelector('input[name="applePayTokenType"]:checked')?.value === "MPAN";
+        // MPAN only makes sense when the payment method is stored with a recurring model
+        const storePaymentMethod = isMpan ? true : document.getElementById("storePaymentMethod")?.checked === true;
         const origin = window.location.origin;
         const shopperReference = document.getElementById("shopperReference")?.value || "guest";
         const recurringProcessingModel = document.getElementById("recurringProcessingModel")?.value || "CardOnFile";
@@ -71,6 +129,30 @@ document.addEventListener("DOMContentLoaded", async () => {
             console.error("Invalid amount value. Please enter a valid number.");
             return;
         }
+
+        // 🔹 Build recurringPaymentRequest (MPAN only).
+        // This is client-side Apple Pay config and is never sent to /payments.
+        let recurringPaymentRequest;
+        if (isMpan) {
+            if (window.ApplePaySession && !ApplePaySession.supportsVersion(4)) {
+                console.warn("Apple Pay merchant tokens (MPAN) require Apple Pay JS version 4+ (iOS 16 / macOS 13 or later).");
+            }
+
+            try {
+                recurringPaymentRequest = JSON.parse(document.getElementById("recurringPaymentRequestJson")?.value || "{}");
+            } catch (error) {
+                console.error("Invalid recurringPaymentRequest JSON:", error);
+                alert(`Invalid recurringPaymentRequest JSON: ${error.message}`);
+                return;
+            }
+
+            reviveBillingDates(recurringPaymentRequest.regularBilling);
+            reviveBillingDates(recurringPaymentRequest.trialBilling);
+            console.log("recurringPaymentRequest:", recurringPaymentRequest);
+        }
+
+        document.querySelector(".input-container").style.display = "none";
+        startPaymentButton.style.display = "none";
 
         const pmReqConfig = {
             countryCode,
@@ -93,6 +175,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                     currency,
                 },
                 countryCode,
+                // 🔹 MPAN: shows recurring billing on the Apple Pay sheet and makes Apple issue a merchant token
+                ...(recurringPaymentRequest ? { recurringPaymentRequest } : {}),
                 //supportedNetworks: ["visa", "amex"],
                 //isExpress: true,
                 //requiredShippingContactFields: ["postalAddress"],
@@ -167,6 +251,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                             amount: { currency, value },
                             shopperReference,
                             returnUrl,
+                            storePaymentMethod,
+                            recurringProcessingModel,
                             origin,
                             channel: "Web"
                         };

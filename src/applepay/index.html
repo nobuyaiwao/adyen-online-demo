@@ -38,14 +38,20 @@
                 <label for="reference">Reference</label>
                 <input type="text" id="reference" readonly>
 
+                <label for="storePaymentMethod">Store Payment Method</label>
+                <label class="switch">
+                    <input type="checkbox" id="storePaymentMethod">
+                    <span class="slider round"></span>
+                </label>
+
                 <label for="returnUrl">Return URL</label>
                 <input type="text" id="returnUrl" placeholder="Generating..." value="">
 
-                <label for="nativeThreeDS">Enable 3DS Native</label>
+                <!--label for="nativeThreeDS">Enable 3DS Native</label>
                 <label class="switch">
                     <input type="checkbox" id="nativeThreeDS">
                     <span class="slider round"></span>
-                </label>
+                </label-->
 
                 <div class="input-group">
                     <label for="shopperReference">Shopper Reference:</label>
@@ -56,6 +62,18 @@
                         <option value="Subscription">Subscription</option>
                         <option value="UnscheduledCardOnFile">Unscheduled Card On File</option>
                     </select>
+                </div>
+
+                <div class="input-group">
+                    <label>Token Type:</label>
+                    <label><input type="radio" name="applePayTokenType" value="DPAN" checked> DPAN (one-off)</label>
+                    <label><input type="radio" name="applePayTokenType" value="MPAN"> MPAN (merchant token / recurring)</label>
+                </div>
+
+                <div id="mpan-config" style="display: none;">
+                    <label for="recurringPaymentRequestJson">recurringPaymentRequest (JSON):</label>
+                    <textarea id="recurringPaymentRequestJson" rows="16" spellcheck="false" style="width: 100%; font-family: monospace;"></textarea>
+                    <button type="button" id="reset-rpr">Reset to default JSON</button>
                 </div>
             </div>
 
