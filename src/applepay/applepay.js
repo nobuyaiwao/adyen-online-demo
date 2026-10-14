@@ -128,21 +128,21 @@ document.addEventListener("DOMContentLoaded", async () => {
                 //        },
                 //    });
                 //},
-                onPaymentAuthorized: async (resolve, reject, event) => {
-                    console.log("### onPaymentAuthorized called ###");
-                    console.log("Full Payment Authorization Event:", event);
+                //onPaymentAuthorized: async (resolve, reject, event) => {
+                //    console.log("### onPaymentAuthorized called ###");
+                //    console.log("Full Payment Authorization Event:", event);
             
-                    const paymentData = event.payment;
-                    console.log("Payment Token:", paymentData.token);
-                    console.log("Transaction Identifier:", paymentData.transactionIdentifier);
-                    console.log("Billing Contact:", paymentData.billingContact);
-                    console.log("Shipping Contact:", paymentData.shippingContact);
-                    console.log("Full Payment Data (JSON):", JSON.stringify(paymentData, null, 2));
+                //    const paymentData = event.payment;
+                //    console.log("Payment Token:", paymentData.token);
+                //    console.log("Transaction Identifier:", paymentData.transactionIdentifier);
+                //    console.log("Billing Contact:", paymentData.billingContact);
+                //    console.log("Shipping Contact:", paymentData.shippingContact);
+                //    console.log("Full Payment Data (JSON):", JSON.stringify(paymentData, null, 2));
             
-                    resolve({
-                        status: ApplePaySession.STATUS_SUCCESS
-                    });
-                }
+                //    resolve({
+                //        status: ApplePaySession.STATUS_SUCCESS
+                //    });
+                //}
             };
 
 
