@@ -93,41 +93,41 @@ document.addEventListener("DOMContentLoaded", async () => {
                     currency,
                 },
                 countryCode,
-                supportedNetworks: ["visa", "amex"],
-                isExpress: true,
-                requiredShippingContactFields: ["postalAddress"],
+                //supportedNetworks: ["visa", "amex"],
+                //isExpress: true,
+                //requiredShippingContactFields: ["postalAddress"],
                 onClick: (resolve, reject) => {
                     console.log("onClick is called :)");
                     resolve();
                 },
-                onShippingContactSelected: async (resolve, reject, event) => {
-                    console.log("onShippingContactSelected called.");
-                    console.log("Shipping Contact Data:", event.shippingContact);
+                //onShippingContactSelected: async (resolve, reject, event) => {
+                //    console.log("onShippingContactSelected called.");
+                //    console.log("Shipping Contact Data:", event.shippingContact);
             
-                    const shippingAddress = {
-                        country: event.shippingContact.countryCode,
-                        city: event.shippingContact.locality,
-                        postalCode: event.shippingContact.postalCode,
-                        addressLine1: event.shippingContact.addressLines ? event.shippingContact.addressLines[0] : "",
-                        addressLine2: event.shippingContact.addressLines ? event.shippingContact.addressLines[1] : "",
-                    };
+                //    const shippingAddress = {
+                //        country: event.shippingContact.countryCode,
+                //        city: event.shippingContact.locality,
+                //        postalCode: event.shippingContact.postalCode,
+                //        addressLine1: event.shippingContact.addressLines ? event.shippingContact.addressLines[0] : "",
+                //        addressLine2: event.shippingContact.addressLines ? event.shippingContact.addressLines[1] : "",
+                //    };
             
-                    console.log("Extracted Shipping Address:", shippingAddress);
+                //    console.log("Extracted Shipping Address:", shippingAddress);
             
-                    const shippingOutputElement = document.getElementById("shippingAddressOutput");
-                    if (shippingOutputElement) {
-                        shippingOutputElement.style.display = "block";
-                        shippingOutputElement.innerText = JSON.stringify(shippingAddress, null, 2);
-                    }
+                //    const shippingOutputElement = document.getElementById("shippingAddressOutput");
+                //    if (shippingOutputElement) {
+                //        shippingOutputElement.style.display = "block";
+                //        shippingOutputElement.innerText = JSON.stringify(shippingAddress, null, 2);
+                //    }
             
-                    resolve({
-                        newTotal: {
-                            label: "Total",
-                            amount: `${value}`,
-                            type: "final",
-                        },
-                    });
-                },
+                //    resolve({
+                //        newTotal: {
+                //            label: "Total",
+                //            amount: `${value}`,
+                //            type: "final",
+                //        },
+                //    });
+                //},
                 onPaymentAuthorized: async (resolve, reject, event) => {
                     console.log("### onPaymentAuthorized called ###");
                     console.log("Full Payment Authorization Event:", event);
