@@ -62,6 +62,31 @@ const reviveBillingDates = (billing) => {
     });
 };
 
+// 🔹 Poll the server for Apple Pay merchant token life-cycle notifications (demo)
+const startTokenNotificationPolling = () => {
+    const container = document.getElementById("token-notifications-container");
+    if (!container) return;
+
+    container.textContent = "Listening for Apple Pay token notifications...";
+
+    const poll = async () => {
+        try {
+            const response = await fetch("/api/applepay/token-notification-check");
+            if (!response.ok) return;
+
+            const { notifications } = await response.json();
+            if (notifications?.length) {
+                container.textContent = JSON.stringify(notifications, null, 2);
+            }
+        } catch (error) {
+            console.error("Failed to fetch token notifications:", error);
+        }
+    };
+
+    poll();
+    setInterval(poll, 5000);
+};
+
 // 🔹 Function to initialize the Card Component
 document.addEventListener("DOMContentLoaded", async () => {
     console.log("DOM fully loaded and parsed.");
@@ -148,6 +173,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             reviveBillingDates(recurringPaymentRequest.regularBilling);
             reviveBillingDates(recurringPaymentRequest.trialBilling);
+
+            // 🔹 Demo: receive Apple's merchant token life-cycle notifications on this server.
+            // Apple can only reach a public HTTPS origin (e.g. Heroku); the editable JSON above can override this.
+            if (origin.startsWith("https:")) {
+                recurringPaymentRequest.tokenNotificationURL =
+                    recurringPaymentRequest.tokenNotificationURL ||
+                    `${origin}/api/applepay/token-notification?ref=${encodeURIComponent(reference)}`;
+            } else {
+                console.warn("Skipping tokenNotificationURL injection: origin is not HTTPS:", origin);
+            }
+
             console.log("recurringPaymentRequest:", recurringPaymentRequest);
         }
 
@@ -320,6 +356,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                         <h2>Payment Result</h2>
                         <p><strong>Status:</strong> ${result.resultCode}</p>
                     `;
+
+                    // 🔹 MPAN demo: start listening for Apple Pay token life-cycle notifications
+                    if (isMpan) startTokenNotificationPolling();
 
                 },
                 onPaymentFailed: async (result, component) => {

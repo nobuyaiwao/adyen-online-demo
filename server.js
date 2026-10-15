@@ -53,6 +53,9 @@ const MIME_TYPES = {
 
 let latestThreeDSNotification = null;
 
+const applePayTokenNotifications = [];
+const MAX_APPLE_PAY_TOKEN_NOTIFICATIONS = 20;
+
 const adyenApiUrl = () => {
     if (ADYEN_ENVIRONMENT === "test") {
         return `https://checkout-test.adyen.com/${API_VERSION}`;
@@ -338,6 +341,30 @@ const handleApiRequest = async (request, response, pathname) => {
 
     if (request.method === "GET" && pathname === "/own-3ds/notification-check") {
         sendJson(response, 200, latestThreeDSNotification || {});
+        return true;
+    }
+
+    // 🔹 Demo endpoint for Apple Pay merchant token life-cycle notifications (tokenNotificationURL)
+    if (request.method === "POST" && pathname === "/api/applepay/token-notification") {
+        const ref = new URL(request.url, "http://localhost").searchParams.get("ref");
+        const notification = {
+            receivedAt: new Date().toISOString(),
+            ref: ref || undefined,
+            body: await requestBody(request)
+        };
+
+        applePayTokenNotifications.unshift(notification);
+        if (applePayTokenNotifications.length > MAX_APPLE_PAY_TOKEN_NOTIFICATIONS) {
+            applePayTokenNotifications.length = MAX_APPLE_PAY_TOKEN_NOTIFICATIONS;
+        }
+
+        console.info("Apple Pay token notification received:", JSON.stringify(notification));
+        sendJson(response, 200, { received: true });
+        return true;
+    }
+
+    if (request.method === "GET" && pathname === "/api/applepay/token-notification-check") {
+        sendJson(response, 200, { notifications: applePayTokenNotifications });
         return true;
     }
 
