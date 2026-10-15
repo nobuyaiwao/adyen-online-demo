@@ -175,11 +175,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             reviveBillingDates(recurringPaymentRequest.trialBilling);
 
             // 🔹 Demo: receive Apple's merchant token life-cycle notifications on this server.
+            // Apple sends GET {tokenNotificationURL}/{eventId}, so the reference goes in the path.
             // Apple can only reach a public HTTPS origin (e.g. Heroku); the editable JSON above can override this.
             if (origin.startsWith("https:")) {
                 recurringPaymentRequest.tokenNotificationURL =
                     recurringPaymentRequest.tokenNotificationURL ||
-                    `${origin}/api/applepay/token-notification?ref=${encodeURIComponent(reference)}`;
+                    `${origin}/api/applepay/token-notification/${encodeURIComponent(reference)}`;
             } else {
                 console.warn("Skipping tokenNotificationURL injection: origin is not HTTPS:", origin);
             }

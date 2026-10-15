@@ -344,13 +344,28 @@ const handleApiRequest = async (request, response, pathname) => {
         return true;
     }
 
-    // 🔹 Demo endpoint for Apple Pay merchant token life-cycle notifications (tokenNotificationURL)
-    if (request.method === "POST" && pathname === "/api/applepay/token-notification") {
-        const ref = new URL(request.url, "http://localhost").searchParams.get("ref");
+    // 🔹 Demo endpoint for Apple Pay merchant token life-cycle notifications (tokenNotificationURL).
+    // Apple sends GET {tokenNotificationURL}/{eventId} and retries up to 3 times on non-200.
+    // The demo injects the payment reference as a path segment: .../token-notification/{ref}/{eventId}
+    if (request.method === "GET" && pathname.startsWith("/api/applepay/token-notification/")) {
+        const segments = pathname
+            .slice("/api/applepay/token-notification/".length)
+            .split("/")
+            .filter(Boolean);
+
+        const [ref, eventId] = segments.length > 1
+            ? segments
+            : [undefined, segments[0]];
+
+        if (!eventId) {
+            sendJson(response, 400, { error: "Missing eventId" });
+            return true;
+        }
+
         const notification = {
             receivedAt: new Date().toISOString(),
-            ref: ref || undefined,
-            body: await requestBody(request)
+            ref,
+            eventId
         };
 
         applePayTokenNotifications.unshift(notification);
