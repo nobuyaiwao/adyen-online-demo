@@ -84,7 +84,7 @@ const startTokenNotificationPolling = () => {
     };
 
     poll();
-    setInterval(poll, 5000);
+    setInterval(poll, 15000);
 };
 
 // 🔹 Function to initialize the Card Component
