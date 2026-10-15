@@ -32,27 +32,42 @@ const getQueryParam = (param) => {
     return urlParams.get(param);
 };
 
-// 🔹 Zero-decimal currencies (minor units === major units)
-const ZERO_DECIMAL_CURRENCIES = ["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"];
-
-// 🔹 Convert minor units (e.g. 100) to the Apple Pay decimal string (e.g. "1.00", or "100" for JPY)
-const toDecimalString = (value, currency) =>
-    ZERO_DECIMAL_CURRENCIES.includes(currency) ? String(value) : (value / 100).toFixed(2);
-
-// 🔹 Default recurringPaymentRequest for MPAN, prefilled from the amount/currency inputs
-const buildDefaultRecurringPaymentRequest = (amountValue, currency) => ({
-    paymentDescription: "Adyen demo recurring payment",
-    managementURL: "https://www.adyen.com/",
-    regularBilling: {
-        label: "Subscription",
-        amount: toDecimalString(amountValue, currency),
-        type: "final",
-        paymentTiming: "recurring",
-        recurringPaymentStartDate: new Date().toISOString(),
-        recurringPaymentIntervalUnit: "month",
-        recurringPaymentIntervalCount: 1
+// 🔹 MPAN presets: ready-made recurringPaymentRequest defaults per use case
+const MPAN_PRESETS = {
+    payPerUse: {
+        recurringProcessingModel: "UnscheduledCardOnFile",
+        pendingTotal: true,
+        request: () => ({
+            paymentDescription: "今回および次回以降のタクシー乗車料金のお支払い",
+            billingAgreement: "今回の乗車料金は概算金額で承認され、降車時に確定した運賃に基づいて請求されます。また、次回以降の乗車についても、実際にご利用いただいた際に確定した運賃を登録済みのお支払い方法に請求します。定額料金や月額料金は発生しません。",
+            managementURL: "https://example.com/payment-methods",
+            regularBilling: {
+                label: "次回以降の乗車料金（利用時のみ請求）",
+                type: "pending",
+                amount: "0",
+                paymentTiming: "recurring"
+            }
+        })
+    },
+    subscription: {
+        recurringProcessingModel: "Subscription",
+        pendingTotal: false,
+        request: () => ({
+            paymentDescription: "Exclusive Membership（月額プラン）",
+            billingAgreement: "Exclusive Membership は月額 ¥3,980 のサブスクリプションです。解約するまで毎月自動的に請求されます。",
+            managementURL: "https://example.com/payment-methods",
+            regularBilling: {
+                label: "Exclusive Membership",
+                type: "final",
+                amount: "3980",
+                paymentTiming: "recurring",
+                recurringPaymentStartDate: new Date().toISOString(),
+                recurringPaymentIntervalUnit: "month",
+                recurringPaymentIntervalCount: 1
+            }
+        })
     }
-});
+};
 
 // 🔹 JSON has no Date type: revive date strings into Date objects for ApplePaySession
 const reviveBillingDates = (billing) => {
@@ -105,9 +120,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rprTextarea = document.getElementById("recurringPaymentRequestJson");
 
     const fillDefaultRecurringPaymentRequest = () => {
-        const currency = document.getElementById("currency")?.value || "JPY";
-        const amountValue = parseInt(document.getElementById("amount")?.value || "100", 10);
-        rprTextarea.value = JSON.stringify(buildDefaultRecurringPaymentRequest(amountValue, currency), null, 2);
+        const preset = MPAN_PRESETS[document.getElementById("mpanPreset")?.value] || MPAN_PRESETS.payPerUse;
+        rprTextarea.value = JSON.stringify(preset.request(), null, 2);
+    };
+
+    // 🔹 Apply the selected MPAN preset: recurring model, pending total, and default JSON
+    const applyMpanPreset = ({ overwrite = true } = {}) => {
+        const preset = MPAN_PRESETS[document.getElementById("mpanPreset")?.value] || MPAN_PRESETS.payPerUse;
+
+        const modelSelect = document.getElementById("recurringProcessingModel");
+        if (modelSelect) modelSelect.value = preset.recurringProcessingModel;
+
+        const pendingCheckbox = document.getElementById("pendingTotal");
+        if (pendingCheckbox) pendingCheckbox.checked = preset.pendingTotal;
+
+        if (overwrite || !rprTextarea.value.trim()) fillDefaultRecurringPaymentRequest();
     };
 
     document.querySelectorAll('input[name="applePayTokenType"]').forEach(radio =>
@@ -119,13 +146,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 // MPAN only makes sense when the payment method is stored with a recurring model
                 const storeCheckbox = document.getElementById("storePaymentMethod");
                 if (storeCheckbox) storeCheckbox.checked = true;
-                const modelSelect = document.getElementById("recurringProcessingModel");
-                if (modelSelect) modelSelect.value = "Subscription";
-                if (!rprTextarea.value.trim()) fillDefaultRecurringPaymentRequest();
+                applyMpanPreset({ overwrite: false });
             }
         })
     );
 
+    document.getElementById("mpanPreset")?.addEventListener("change", () => applyMpanPreset());
     document.getElementById("reset-rpr")?.addEventListener("click", fillDefaultRecurringPaymentRequest);
 
     const startPaymentButton = document.getElementById("start-payment");
@@ -146,6 +172,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         const isMpan = document.querySelector('input[name="applePayTokenType"]:checked')?.value === "MPAN";
         // MPAN only makes sense when the payment method is stored with a recurring model
         const storePaymentMethod = isMpan ? true : document.getElementById("storePaymentMethod")?.checked === true;
+        // 🔹 "pending" marks the total as an estimate on the Apple Pay sheet
+        const totalPriceStatus = document.getElementById("pendingTotal")?.checked ? "pending" : "final";
         const origin = window.location.origin;
         const shopperReference = document.getElementById("shopperReference")?.value || "guest";
         const recurringProcessingModel = document.getElementById("recurringProcessingModel")?.value || "CardOnFile";
@@ -212,6 +240,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     currency,
                 },
                 countryCode,
+                totalPriceStatus,
                 // 🔹 MPAN: shows recurring billing on the Apple Pay sheet and makes Apple issue a merchant token
                 ...(recurringPaymentRequest ? { recurringPaymentRequest } : {}),
                 //supportedNetworks: ["visa", "amex"],

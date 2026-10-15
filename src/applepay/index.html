@@ -35,6 +35,12 @@
                 <label for="amount">Amount</label>
                 <input type="number" id="amount" value="100">
 
+                <label for="pendingTotal">Pending total (estimate)</label>
+                <label class="switch">
+                    <input type="checkbox" id="pendingTotal">
+                    <span class="slider round"></span>
+                </label>
+
                 <label for="reference">Reference</label>
                 <input type="text" id="reference" readonly>
 
@@ -71,6 +77,12 @@
                 </div>
 
                 <div id="mpan-config" style="display: none;">
+                    <label for="mpanPreset">MPAN Preset:</label>
+                    <select id="mpanPreset">
+                        <option value="payPerUse" selected>Pay per use (taxi / UnscheduledCardOnFile)</option>
+                        <option value="subscription">Subscription (Exclusive Membership ¥3,980/month)</option>
+                    </select>
+
                     <label for="recurringPaymentRequestJson">recurringPaymentRequest (JSON):</label>
                     <textarea id="recurringPaymentRequestJson" rows="16" spellcheck="false" style="width: 100%; font-family: monospace;"></textarea>
                     <button type="button" id="reset-rpr">Reset to default JSON</button>
