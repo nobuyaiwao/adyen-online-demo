@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Apple Pay Component (Advanced)</title>
     <!--script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.js"
      integrity="sha384-bxVQwK8MZv5Nf5/TghsCZJ23F+FnlBAKG/6/8XE4SIThMQVLWys04oJ/HhJ+bXKD"
@@ -16,9 +16,9 @@
     <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.1.0/adyen.js"
      crossorigin="anonymous"></script>
 
-    <link rel="stylesheet"
-     href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.1.0/adyen.css"
+    <link rel="stylesheet" href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.1.0/adyen.css">
 
+    <link rel="stylesheet" href="./express.css">
 </head>
 <body>
     <div class="container">
@@ -32,7 +32,7 @@
                 <input type="text" id="currency" value="JPY">
 
                 <label for="amount">Amount</label>
-                <input type="number" id="amount" value="50">
+                <input type="number" id="amount" value="50" inputmode="numeric">
 
                 <label for="reference">Reference</label>
                 <input type="text" id="reference" readonly>
@@ -57,30 +57,30 @@
         </div>
 
         <div class="right-panel">
-            <h2>Debug Console</h2>
+            <details id="debug-console" class="debug-console">
+                <summary>Debug Console</summary>
 
+                <!-- 🔹 Test Cards Section -->
+                <!--div id="test-cards-container"></div-->
 
-            <!-- 🔹 Test Cards Section -->
-            <!--div id="test-cards-container"></div-->
+                <pre id="shippingAddressOutput" style="display: none; height: 100px;">
+                    Checking shopper's shipping contact from Apple Pay...
+                </pre>
 
-            <pre id="shippingAddressOutput" style="display: none; height: 100px;">
-                Checking shopper's shipping contact from Apple Pay...
-            </pre>
-
-
-            <!-- 🔹 Debug Sections -->
-            <div class="debug-section">
-                <h3>Console Logs</h3>
-                <pre id="console-container" style="max-height: 200px; overflow-y: auto;">Console log output...</pre>
-            </div>
-            <div class="debug-section">
-                <h3>State Changes</h3>
-                <pre id="state-container">Waiting for state updates...</pre>
-            </div>
-            <div class="debug-section">
-                <h3>Payments API Logs</h3>
-                <pre id="payments-container">No payment requests yet...</pre>
-            </div>
+                <!-- 🔹 Debug Sections -->
+                <div class="debug-section">
+                    <h3>Console Logs</h3>
+                    <pre id="console-container" style="max-height: 200px; overflow-y: auto;">Console log output...</pre>
+                </div>
+                <div class="debug-section">
+                    <h3>State Changes</h3>
+                    <pre id="state-container">Waiting for state updates...</pre>
+                </div>
+                <div class="debug-section">
+                    <h3>Payments API Logs</h3>
+                    <pre id="payments-container">No payment requests yet...</pre>
+                </div>
+            </details>
         </div>
     </div>
 

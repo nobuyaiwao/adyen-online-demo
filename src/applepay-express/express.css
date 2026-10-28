@@ -1,0 +1,102 @@
+/* 🔹 Apple Pay Express demo — iPhone Safari friendly overrides.
+   Loaded after /styles.css, so equal-specificity rules here win.
+   Desktop layout is untouched; layout changes live in the media query. */
+
+/* iOS Safari auto-zooms the page when a focused input has a font-size below
+   16px. /styles.css only styles .input-group input, and most inputs in this
+   demo sit directly in .input-container with the ~13px browser default. */
+.input-container input {
+    font-size: 16px;
+}
+
+/* 🔹 Collapsible debug console (details/summary).
+   Collapsed by default; applepay-express.js opens it on wide screens. */
+.debug-console > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    font-size: 1.25rem;
+    font-weight: bold;
+    color: #fff;
+    background: #333;
+    border-radius: 5px;
+    cursor: pointer;
+    list-style: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.debug-console > summary::-webkit-details-marker {
+    display: none;
+}
+
+.debug-console > summary::after {
+    content: "›";
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: transform 0.2s ease;
+}
+
+.debug-console[open] > summary::after {
+    transform: rotate(90deg);
+}
+
+/* 🔹 iPhone layout: stack the two panes vertically */
+@media (max-width: 768px) {
+    .container {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh; /* iOS Safari: 100vh includes the area behind the URL bar */
+    }
+
+    .left-panel {
+        flex: none;
+        height: auto;
+        overflow: visible;
+        padding: 16px;
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    .right-panel {
+        flex: none;
+        height: auto;
+        overflow: visible;
+        border-left: none;
+        border-top: 2px solid #333;
+        padding: 15px;
+        padding-left: max(15px, env(safe-area-inset-left));
+        padding-right: max(15px, env(safe-area-inset-right));
+        padding-bottom: max(15px, env(safe-area-inset-bottom));
+    }
+
+    h1 {
+        font-size: 1.35rem;
+    }
+
+    /* /styles.css fixes every <pre> at 600px tall — far too tall on a phone */
+    pre {
+        height: auto;
+        max-height: 220px;
+        font-size: 12px;
+    }
+
+    .button-group {
+        flex-wrap: wrap;
+    }
+
+    .button-group button {
+        flex: 1 1 140px;
+    }
+
+    /* Room for the Apple Pay lockup; keep a comfortable 44px tap target */
+    #applepay-container {
+        min-height: 44px;
+        margin-top: 12px;
+    }
+}

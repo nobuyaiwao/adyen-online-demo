@@ -36,6 +36,12 @@ const getQueryParam = (param) => {
 document.addEventListener("DOMContentLoaded", async () => {
     console.log("DOM fully loaded and parsed.");
 
+    // Keep the collapsible debug console open on desktop; collapsed on phones
+    const debugConsole = document.getElementById("debug-console");
+    if (debugConsole && window.matchMedia("(min-width: 769px)").matches) {
+        debugConsole.open = true;
+    }
+
     const referenceField = document.getElementById("reference");
     const returnUrlField = document.getElementById("returnUrl");
 
