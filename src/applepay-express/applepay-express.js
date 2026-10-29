@@ -62,7 +62,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     setControlFromUrl("shippingContact", getQueryParam("shipping"));
     setControlFromUrl("billingContact", getQueryParam("billingContact"));
     setControlFromUrl("shippingMethods", getQueryParam("shippingMethods"));
-    setControlFromUrl("authorizeTiming", getQueryParam("authorizeTiming"));
     setControlFromUrl("buttonType", getQueryParam("buttonType"));
     setControlFromUrl("buttonColor", getQueryParam("buttonColor"));
     setControlFromUrl("totalLabel", getQueryParam("totalLabel"));
@@ -98,7 +97,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         const shippingContactMode = document.getElementById("shippingContact")?.value || "postal";
         const includeBillingContact = document.getElementById("billingContact")?.checked || false;
         const shippingMethodsEnabled = document.getElementById("shippingMethods")?.checked || false;
-        const authorizeTiming = document.getElementById("authorizeTiming")?.value || "immediate";
         const buttonType = document.getElementById("buttonType")?.value || "buy";
         const buttonColor = document.getElementById("buttonColor")?.value || "black";
         const totalLabel = document.getElementById("totalLabel")?.value || "Total";
@@ -124,10 +122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!paymentMethodsResponse) throw new Error("Failed to load payment methods");
 
             // Shared express-flow state, closed over by the callbacks below.
-            // paymentCall guarantees a single /payments request even when both
-            // onPaymentAuthorized (wait mode) and onSubmit want to pay.
             let selectedShippingFee = 0;
-            let paymentCall = null;
             let redactedShippingAddress = null; // captured during sheet interaction
 
             // Shipping methods offered in the Apple Pay sheet when enabled.
@@ -207,16 +202,21 @@ document.addEventListener("DOMContentLoaded", async () => {
                         ],
                     });
                 },
-                onPaymentAuthorized: async (resolve, reject, event) => {
-                    console.log("### onPaymentAuthorized called ###");
-                    console.log("Full Payment Authorization Event:", event);
+                onAuthorized: (data, actions) => {
+                    console.log("### onAuthorized called ###");
+                    console.log("Authorization data:", data);
 
-                    const paymentData = event.payment;
+                    const paymentData = data.authorizedEvent.payment;
                     console.log("Payment Token:", paymentData.token);
                     console.log("Transaction Identifier:", paymentData.transactionIdentifier);
                     console.log("Billing Contact:", paymentData.billingContact);
                     console.log("Shipping Contact:", paymentData.shippingContact);
                     console.log("Full Payment Data (JSON):", JSON.stringify(paymentData, null, 2));
+
+                    // The component hands us the pre-mapped addresses — exactly
+                    // what state.data will carry into the /payments request.
+                    console.log("Pre-mapped deliveryAddress:", data.deliveryAddress);
+                    console.log("Pre-mapped billingAddress:", data.billingAddress);
 
                     // The full shipping contact only exists after authentication.
                     // Show it before the /payments request is made, next to the
@@ -243,47 +243,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                                 "Shipping contact BEFORE authentication (redacted):\n" +
                                 JSON.stringify(redactedShippingAddress ?? "not captured", null, 2) +
                                 "\n\nShipping contact AFTER authentication (full):\n" +
-                                JSON.stringify(fullAddress, null, 2);
+                                JSON.stringify(fullAddress, null, 2) +
+                                "\n\nAdyen-mapped deliveryAddress (sent to /payments):\n" +
+                                JSON.stringify(data.deliveryAddress ?? "not captured", null, 2);
                         }
                     } else {
                         console.log("No shipping contact in the authorization event (mode may be off).");
                     }
 
-                    if (authorizeTiming === "wait") {
-                        // "Wait" mode: keep the Apple Pay sheet open until /payments
-                        // answers, then close it with success or failure.
-                        console.log("Waiting for /payments result before closing the sheet...");
-
-                        if (!paymentCall) {
-                            const paymentsReqData = {
-                                reference,
-                                amount: { currency, value: value + selectedShippingFee },
-                                paymentMethod: { type: "applepay", applepayToken: paymentData.token },
-                                shopperReference,
-                                returnUrl,
-                                origin,
-                                channel: "Web"
-                            };
-                            updatePaymentsLog("Payment Request", paymentsReqData);
-                            paymentCall = makePayment(paymentsReqData);
-                        } else {
-                            console.log("Reusing the in-flight /payments request from onSubmit.");
-                        }
-
-                        const result = await paymentCall;
-                        updatePaymentsLog("Payment Response", result);
-
-                        const success = result.resultCode === "Authorised";
-                        console.log(`Closing the sheet with ${success ? "STATUS_SUCCESS" : "STATUS_FAILURE"} (resultCode: ${result.resultCode})`);
-                        resolve({
-                            status: success ? ApplePaySession.STATUS_SUCCESS : ApplePaySession.STATUS_FAILURE
-                        });
-                        return;
-                    }
-
-                    resolve({
-                        status: ApplePaySession.STATUS_SUCCESS
-                    });
+                    // Resolve to continue the flow: the component then triggers
+                    // onSubmit (/payments) and closes the Apple Pay sheet with the
+                    // real result — it always waits for the payment response.
+                    actions.resolve();
                 }
             };
 
@@ -321,29 +292,19 @@ document.addEventListener("DOMContentLoaded", async () => {
                         // shipping contact — exactly what /payments will receive.
                         console.log("deliveryAddress that will be sent to /payments:", state.data?.deliveryAddress);
 
-                        // "Wait" authorize-timing may have already fired /payments
-                        // from onPaymentAuthorized; reuse it instead of paying twice.
-                        let result;
-                        if (paymentCall) {
-                            console.log("Reusing the in-flight /payments request from onPaymentAuthorized.");
-                            result = await paymentCall;
-                        } else {
-                            // Payment Request Data for /payments
-                            const paymentsReqData = {
-                                ...state.data,
-                                reference,
-                                amount: { currency, value: value + selectedShippingFee },
-                                shopperReference,
-                                returnUrl,
-                                origin,
-                                channel: "Web"
-                            };
+                        // Payment Request Data for /payments
+                        const paymentsReqData = {
+                            ...state.data,
+                            reference,
+                            amount: { currency, value: value + selectedShippingFee },
+                            shopperReference,
+                            returnUrl,
+                            origin,
+                            channel: "Web"
+                        };
 
-                            updatePaymentsLog("Payment Request", paymentsReqData);
-                            paymentCall = makePayment(paymentsReqData);
-                            result = await paymentCall;
-                        }
-
+                        updatePaymentsLog("Payment Request", paymentsReqData);
+                        const result = await makePayment(paymentsReqData);
                         updatePaymentsLog("Payment Response", result);
 
                         if (!result.resultCode) {

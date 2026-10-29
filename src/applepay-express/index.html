@@ -13,10 +13,14 @@
      crossorigin="anonymous"-->
 
     <link rel="stylesheet" href="/styles.css">
-    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.1.0/adyen.js"
+    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.12.0/adyen.js"
+     integrity="sha384-lkNObU5mHrs2GJly3O7iZEGFdUdcdAjoH1dKEsQY+ZhO3ojfG14QcO3ikInuD/Dn"
      crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.1.0/adyen.css">
+    <link rel="stylesheet"
+     href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.12.0/adyen.css"
+     integrity="sha384-Mqbo+DnFmD8lJkLQR657b0nBydWCO5GobXzKKR1avvEF9UYyoaN7KqiDvUE4epeW"
+     crossorigin="anonymous">
 
     <link rel="stylesheet" href="./express.css">
 </head>
@@ -67,12 +71,6 @@
                 </div>
 
                 <div class="input-group">
-                    <label for="authorizeTiming">Authorize Timing:</label>
-                    <select id="authorizeTiming">
-                        <option value="immediate" selected>Immediate (close sheet right away)</option>
-                        <option value="wait">Wait for /payments result</option>
-                    </select>
-
                     <label for="buttonType">Apple Pay Button Type:</label>
                     <select id="buttonType">
                         <option value="buy" selected>Buy</option>
@@ -84,7 +82,7 @@
                     <select id="buttonColor">
                         <option value="black" selected>Black</option>
                         <option value="white">White</option>
-                        <option value="white-with-line">White with line</option>
+                        <option value="white-outline">White with outline</option>
                     </select>
 
                     <label for="totalLabel">Sheet Total Label:</label>
