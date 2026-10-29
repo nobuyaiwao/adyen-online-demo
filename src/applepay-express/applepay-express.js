@@ -128,6 +128,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             // onPaymentAuthorized (wait mode) and onSubmit want to pay.
             let selectedShippingFee = 0;
             let paymentCall = null;
+            let redactedShippingAddress = null; // captured during sheet interaction
 
             // Shipping methods offered in the Apple Pay sheet when enabled.
             // "amount" is a string in minor units, like all sheet amounts.
@@ -164,6 +165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         };
 
                         console.log("Extracted Shipping Address:", shippingAddress);
+                        redactedShippingAddress = shippingAddress;
 
                         const shippingOutputElement = document.getElementById("shippingAddressOutput");
                         if (shippingOutputElement) {
@@ -215,6 +217,37 @@ document.addEventListener("DOMContentLoaded", async () => {
                     console.log("Billing Contact:", paymentData.billingContact);
                     console.log("Shipping Contact:", paymentData.shippingContact);
                     console.log("Full Payment Data (JSON):", JSON.stringify(paymentData, null, 2));
+
+                    // The full shipping contact only exists after authentication.
+                    // Show it before the /payments request is made, next to the
+                    // redacted version captured during sheet interaction.
+                    const fullShippingContact = paymentData.shippingContact;
+                    if (fullShippingContact) {
+                        const fullAddress = {
+                            country: fullShippingContact.countryCode,
+                            stateOrProvince: fullShippingContact.administrativeArea,
+                            city: fullShippingContact.locality,
+                            postalCode: fullShippingContact.postalCode,
+                            addressLines: fullShippingContact.addressLines,
+                            name: `${fullShippingContact.givenName || ""} ${fullShippingContact.familyName || ""}`.trim(),
+                            email: fullShippingContact.emailAddress,
+                            phone: fullShippingContact.phoneNumber,
+                        };
+
+                        console.log("Full Shipping Address (after authentication):", fullAddress);
+
+                        const shippingOutputElement = document.getElementById("shippingAddressOutput");
+                        if (shippingOutputElement) {
+                            shippingOutputElement.style.display = "block";
+                            shippingOutputElement.innerText =
+                                "Shipping contact BEFORE authentication (redacted):\n" +
+                                JSON.stringify(redactedShippingAddress ?? "not captured", null, 2) +
+                                "\n\nShipping contact AFTER authentication (full):\n" +
+                                JSON.stringify(fullAddress, null, 2);
+                        }
+                    } else {
+                        console.log("No shipping contact in the authorization event (mode may be off).");
+                    }
 
                     if (authorizeTiming === "wait") {
                         // "Wait" mode: keep the Apple Pay sheet open until /payments
@@ -283,6 +316,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                     try {
                         document.getElementById("state-container").style.display = "none";
+
+                        // The full address the component mapped from the Apple Pay
+                        // shipping contact — exactly what /payments will receive.
+                        console.log("deliveryAddress that will be sent to /payments:", state.data?.deliveryAddress);
 
                         // "Wait" authorize-timing may have already fired /payments
                         // from onPaymentAuthorized; reuse it instead of paying twice.
