@@ -197,23 +197,34 @@ export const updateConsoleContainer = (message, type = "log") => {
     }
 };
 
+// 🔹 Format a console argument for the on-page debug console.
+// JSON-stringify objects so they don't render as "[object Object]".
+const formatConsoleArg = (arg) => {
+    if (typeof arg === "string") return arg;
+    if (arg instanceof Error) return arg.stack || String(arg);
+    if (typeof arg === "object" && arg !== null) {
+        try {
+            return JSON.stringify(arg, null, 2);
+        } catch {
+            return String(arg); // circular references, BigInt, etc.
+        }
+    }
+    return String(arg);
+};
+
 // 🔹 Override console.log() and console.error()
 export const overrideConsoleLog = () => {
     const originalConsoleLog = console.log;
     console.log = (...args) => {
-        originalConsoleLog(...args); 
-        //const logMessage = args.map(arg => JSON.stringify(arg, null, 2)).join(" ");
-        const logMessage = args.map(arg => 
-            typeof arg === "string" ? arg : String(arg)
-        ).join(" ");
-
+        originalConsoleLog(...args);
+        const logMessage = args.map(formatConsoleArg).join(" ");
         updateConsoleContainer(logMessage, "log");
     };
 
     const originalConsoleError = console.error;
     console.error = (...args) => {
-        originalConsoleError(...args); 
-        const logMessage = args.map(arg => (arg instanceof Error ? arg.stack : JSON.stringify(arg, null, 2))).join(" ");
+        originalConsoleError(...args);
+        const logMessage = args.map(formatConsoleArg).join(" ");
         updateConsoleContainer(logMessage, "error");
     };
 };
