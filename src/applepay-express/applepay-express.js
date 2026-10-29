@@ -42,6 +42,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         debugConsole.open = true;
     }
 
+    // 🔹 Prefill demo controls from URL query params, e.g.
+    // ?amount=100&currency=USD&countryCode=US&shipping=all&billingContact=true
+    const setControlFromUrl = (id, value) => {
+        if (value === null) return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.tagName === "SELECT" && ![...el.options].some(option => option.value === value)) return;
+        if (el.type === "checkbox") {
+            el.checked = ["true", "1", "on"].includes(value.toLowerCase());
+            return;
+        }
+        el.value = value;
+    };
+    setControlFromUrl("countryCode", getQueryParam("countryCode"));
+    setControlFromUrl("currency", getQueryParam("currency"));
+    setControlFromUrl("amount", getQueryParam("amount"));
+    setControlFromUrl("shopperReference", getQueryParam("shopperReference"));
+    setControlFromUrl("shippingContact", getQueryParam("shipping"));
+    setControlFromUrl("billingContact", getQueryParam("billingContact"));
+    setControlFromUrl("shippingMethods", getQueryParam("shippingMethods"));
+    setControlFromUrl("authorizeTiming", getQueryParam("authorizeTiming"));
+    setControlFromUrl("buttonType", getQueryParam("buttonType"));
+    setControlFromUrl("buttonColor", getQueryParam("buttonColor"));
+    setControlFromUrl("totalLabel", getQueryParam("totalLabel"));
+
     const referenceField = document.getElementById("reference");
     const returnUrlField = document.getElementById("returnUrl");
 
@@ -68,10 +93,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         const value = parseInt(document.getElementById("amount")?.value || "5000", 10);
         const reference = document.getElementById("reference")?.value;
         const returnUrl = document.getElementById("returnUrl")?.value || generateReturnUrl(reference);
-        const nativeThreeDS = document.getElementById("nativeThreeDS")?.checked ? "preferred" : undefined;
         const origin = window.location.origin;
         const shopperReference = document.getElementById("shopperReference")?.value || "guest";
-        const recurringProcessingModel = document.getElementById("recurringProcessingModel")?.value || "CardOnFile";
+        const shippingContactMode = document.getElementById("shippingContact")?.value || "postal";
+        const includeBillingContact = document.getElementById("billingContact")?.checked || false;
+        const shippingMethodsEnabled = document.getElementById("shippingMethods")?.checked || false;
+        const authorizeTiming = document.getElementById("authorizeTiming")?.value || "immediate";
+        const buttonType = document.getElementById("buttonType")?.value || "buy";
+        const buttonColor = document.getElementById("buttonColor")?.value || "black";
+        const totalLabel = document.getElementById("totalLabel")?.value || "Total";
 
         if (isNaN(value) || value <= 0) {
             console.error("Invalid amount value. Please enter a valid number.");
@@ -93,6 +123,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             const paymentMethodsResponse = await fetchPaymentMethods(pmReqConfig);
             if (!paymentMethodsResponse) throw new Error("Failed to load payment methods");
 
+            // Shared express-flow state, closed over by the callbacks below.
+            // paymentCall guarantees a single /payments request even when both
+            // onPaymentAuthorized (wait mode) and onSubmit want to pay.
+            let selectedShippingFee = 0;
+            let paymentCall = null;
+
+            // Shipping methods offered in the Apple Pay sheet when enabled.
+            // "amount" is a string in minor units, like all sheet amounts.
+            const shippingMethods = [
+                { identifier: "standard", label: "Standard Shipping", detail: "3-5 business days", amount: "0", type: "final" },
+                { identifier: "express", label: "Express Shipping", detail: "1-2 business days", amount: "10", type: "final" },
+            ];
+
             const applepayConfiguration = {
                 amount: {
                     value,
@@ -100,55 +143,131 @@ document.addEventListener("DOMContentLoaded", async () => {
                 },
                 countryCode,
                 isExpress: true,
-                requiredShippingContactFields: ["postalAddress"],
+                buttonType,
+                buttonColor,
                 onClick: (resolve, reject) => {
                     console.log("onClick is called :)");
                     resolve();
                 },
                 onShippingContactSelected: async (resolve, reject, event) => {
                     console.log("onShippingContactSelected called.");
-                    console.log("Shipping Contact Data:", event.shippingContact);
-            
-                    const shippingAddress = {
-                        country: event.shippingContact.countryCode,
-                        city: event.shippingContact.locality,
-                        postalCode: event.shippingContact.postalCode,
-                        addressLine1: event.shippingContact.addressLines ? event.shippingContact.addressLines[0] : "",
-                        addressLine2: event.shippingContact.addressLines ? event.shippingContact.addressLines[1] : "",
-                    };
-            
-                    console.log("Extracted Shipping Address:", shippingAddress);
-            
-                    const shippingOutputElement = document.getElementById("shippingAddressOutput");
-                    if (shippingOutputElement) {
-                        shippingOutputElement.style.display = "block";
-                        shippingOutputElement.innerText = JSON.stringify(shippingAddress, null, 2);
+
+                    if (shippingContactMode !== "off") {
+                        console.log("Shipping Contact Data:", event.shippingContact);
+
+                        const shippingAddress = {
+                            country: event.shippingContact.countryCode,
+                            city: event.shippingContact.locality,
+                            postalCode: event.shippingContact.postalCode,
+                            addressLine1: event.shippingContact.addressLines ? event.shippingContact.addressLines[0] : "",
+                            addressLine2: event.shippingContact.addressLines ? event.shippingContact.addressLines[1] : "",
+                        };
+
+                        console.log("Extracted Shipping Address:", shippingAddress);
+
+                        const shippingOutputElement = document.getElementById("shippingAddressOutput");
+                        if (shippingOutputElement) {
+                            shippingOutputElement.style.display = "block";
+                            shippingOutputElement.innerText = JSON.stringify(shippingAddress, null, 2);
+                        }
                     }
-            
+
                     resolve({
                         newTotal: {
-                            label: "Total",
-                            amount: `${value}`,
+                            label: totalLabel,
+                            amount: `${value + selectedShippingFee}`,
                             type: "final",
                         },
+                        ...(shippingMethodsEnabled ? {
+                            newLineItems: [
+                                { label: "Subtotal", amount: `${value}`, type: "final" },
+                                { label: "Shipping", amount: `${selectedShippingFee}`, type: "final" },
+                            ],
+                        } : {}),
+                    });
+                },
+                onShippingMethodSelected: async (resolve, reject, event) => {
+                    console.log("onShippingMethodSelected called.");
+                    console.log("Shipping Method Data:", event.shippingMethod);
+
+                    selectedShippingFee = parseInt(event.shippingMethod?.amount ?? "0", 10) || 0;
+                    console.log("Selected shipping fee:", selectedShippingFee);
+
+                    resolve({
+                        newTotal: {
+                            label: totalLabel,
+                            amount: `${value + selectedShippingFee}`,
+                            type: "final",
+                        },
+                        newLineItems: [
+                            { label: "Subtotal", amount: `${value}`, type: "final" },
+                            { label: event.shippingMethod?.label || "Shipping", amount: `${selectedShippingFee}`, type: "final" },
+                        ],
                     });
                 },
                 onPaymentAuthorized: async (resolve, reject, event) => {
                     console.log("### onPaymentAuthorized called ###");
                     console.log("Full Payment Authorization Event:", event);
-            
+
                     const paymentData = event.payment;
                     console.log("Payment Token:", paymentData.token);
                     console.log("Transaction Identifier:", paymentData.transactionIdentifier);
                     console.log("Billing Contact:", paymentData.billingContact);
                     console.log("Shipping Contact:", paymentData.shippingContact);
                     console.log("Full Payment Data (JSON):", JSON.stringify(paymentData, null, 2));
-            
+
+                    if (authorizeTiming === "wait") {
+                        // "Wait" mode: keep the Apple Pay sheet open until /payments
+                        // answers, then close it with success or failure.
+                        console.log("Waiting for /payments result before closing the sheet...");
+
+                        if (!paymentCall) {
+                            const paymentsReqData = {
+                                reference,
+                                amount: { currency, value: value + selectedShippingFee },
+                                paymentMethod: { type: "applepay", applepayToken: paymentData.token },
+                                shopperReference,
+                                returnUrl,
+                                origin,
+                                channel: "Web"
+                            };
+                            updatePaymentsLog("Payment Request", paymentsReqData);
+                            paymentCall = makePayment(paymentsReqData);
+                        } else {
+                            console.log("Reusing the in-flight /payments request from onSubmit.");
+                        }
+
+                        const result = await paymentCall;
+                        updatePaymentsLog("Payment Response", result);
+
+                        const success = result.resultCode === "Authorised";
+                        console.log(`Closing the sheet with ${success ? "STATUS_SUCCESS" : "STATUS_FAILURE"} (resultCode: ${result.resultCode})`);
+                        resolve({
+                            status: success ? ApplePaySession.STATUS_SUCCESS : ApplePaySession.STATUS_FAILURE
+                        });
+                        return;
+                    }
+
                     resolve({
                         status: ApplePaySession.STATUS_SUCCESS
                     });
                 }
             };
+
+            // Toggleable Apple Pay sheet options. "Off" simply omits them
+            // from the configuration instead of sending empty values.
+            if (shippingContactMode !== "off") {
+                applepayConfiguration.requiredShippingContactFields =
+                    shippingContactMode === "all"
+                        ? ["postalAddress", "name", "email", "phone"]
+                        : ["postalAddress"];
+            }
+            if (includeBillingContact) {
+                applepayConfiguration.requiredBillingContactFields = ["postalAddress"];
+            }
+            if (shippingMethodsEnabled) {
+                applepayConfiguration.shippingMethods = shippingMethods;
+            }
 
 
             const configObj = {
@@ -165,20 +284,30 @@ document.addEventListener("DOMContentLoaded", async () => {
                     try {
                         document.getElementById("state-container").style.display = "none";
 
-                        // Payment Request Data for /payments
-                        const paymentsReqData = {
-                            ...state.data,
-                            reference,
-                            amount: { currency, value },
-                            shopperReference,
-                            returnUrl,
-                            origin,
-                            channel: "Web"
-                        };
+                        // "Wait" authorize-timing may have already fired /payments
+                        // from onPaymentAuthorized; reuse it instead of paying twice.
+                        let result;
+                        if (paymentCall) {
+                            console.log("Reusing the in-flight /payments request from onPaymentAuthorized.");
+                            result = await paymentCall;
+                        } else {
+                            // Payment Request Data for /payments
+                            const paymentsReqData = {
+                                ...state.data,
+                                reference,
+                                amount: { currency, value: value + selectedShippingFee },
+                                shopperReference,
+                                returnUrl,
+                                origin,
+                                channel: "Web"
+                            };
 
-                        updatePaymentsLog("Payment Request", paymentsReqData);
-                        const result = await makePayment(paymentsReqData);
-                        updatePaymentsLog("Payment Response", result );
+                            updatePaymentsLog("Payment Request", paymentsReqData);
+                            paymentCall = makePayment(paymentsReqData);
+                            result = await paymentCall;
+                        }
+
+                        updatePaymentsLog("Payment Response", result);
 
                         if (!result.resultCode) {
                             console.error("Payment failed, missing resultCode.");

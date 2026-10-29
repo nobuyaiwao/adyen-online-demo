@@ -44,6 +44,52 @@
                     <label for="shopperReference">Shopper Reference:</label>
                     <input type="text" id="shopperReference" value="nobuya-demo-user" placeholder="Enter shopper ID">
                 </div>
+
+                <div class="input-group">
+                    <label for="shippingContact">Shipping Contact:</label>
+                    <select id="shippingContact">
+                        <option value="postal" selected>Postal address</option>
+                        <option value="all">Postal + name + email + phone</option>
+                        <option value="off">Off (not requested)</option>
+                    </select>
+
+                    <label for="billingContact">Billing Contact Fields</label>
+                    <label class="switch">
+                        <input type="checkbox" id="billingContact">
+                        <span class="slider round"></span>
+                    </label>
+
+                    <label for="shippingMethods">Shipping Methods + Dynamic Totals</label>
+                    <label class="switch">
+                        <input type="checkbox" id="shippingMethods">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <div class="input-group">
+                    <label for="authorizeTiming">Authorize Timing:</label>
+                    <select id="authorizeTiming">
+                        <option value="immediate" selected>Immediate (close sheet right away)</option>
+                        <option value="wait">Wait for /payments result</option>
+                    </select>
+
+                    <label for="buttonType">Apple Pay Button Type:</label>
+                    <select id="buttonType">
+                        <option value="buy" selected>Buy</option>
+                        <option value="donate">Donate</option>
+                        <option value="plain">Plain</option>
+                    </select>
+
+                    <label for="buttonColor">Apple Pay Button Color:</label>
+                    <select id="buttonColor">
+                        <option value="black" selected>Black</option>
+                        <option value="white">White</option>
+                        <option value="white-with-line">White with line</option>
+                    </select>
+
+                    <label for="totalLabel">Sheet Total Label:</label>
+                    <input type="text" id="totalLabel" value="Total">
+                </div>
             </div>
 
             <button id="start-payment">Here we go!</button>

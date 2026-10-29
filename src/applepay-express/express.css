@@ -4,9 +4,24 @@
 
 /* iOS Safari auto-zooms the page when a focused input has a font-size below
    16px. /styles.css only styles .input-group input, and most inputs in this
-   demo sit directly in .input-container with the ~13px browser default. */
-.input-container input {
+   demo sit directly in .input-container with the ~13px browser default.
+   Checkboxes/radios are excluded so the .switch toggle keeps the zero-size
+   hidden input defined in /styles.css. */
+.input-container input:not([type="checkbox"]):not([type="radio"]),
+.input-container select {
     font-size: 16px;
+    padding: 10px;
+    border: 2px solid #ddd;
+    border-radius: 5px;
+    background: white;
+    box-sizing: border-box;
+}
+
+.input-container input:not([type="checkbox"]):not([type="radio"]):focus,
+.input-container select:focus {
+    border-color: #007bff;
+    outline: none;
+    box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
 }
 
 /* 🔹 Collapsible debug console (details/summary).
