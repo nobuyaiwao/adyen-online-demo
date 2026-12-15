@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drop-in (Advanced Flow, Mid-page)</title>
+
+    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.18.0/adyen.js"
+        integrity="sha384-ZEPvk8M++Rrf/1zMUvnfdO73cZlnj/u9oAGHSeUIIgOXoW0ZrwfyB6pBcIrhDbdd"
+        crossorigin="anonymous"></script>
+    <link rel="stylesheet"
+        href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.18.0/adyen.css"
+        integrity="sha384-lCDmpxn4G68y4vohxVVEuRcbz4iZTDh1u/FLlsCV1wSbibWKs+knhLQpgzPBqap4"
+        crossorigin="anonymous">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="left-panel">
+            <h1>Drop-in (Advanced Flow, Mid-page)</h1>
+            <div class="input-container">
+                <label for="countryCode">Country Code</label>
+                <input type="text" id="countryCode" value="JP">
+
+                <label for="currency">Currency</label>
+                <input type="text" id="currency" value="JPY">
+
+                <label for="amount">Amount - minor units</label>
+                <input type="number" id="amount" value="100">
+
+                <label for="reference">Reference</label>
+                <input type="text" id="reference" readonly>
+
+                <label for="returnUrl">Return URL</label>
+                <input type="text" id="returnUrl" placeholder="Generating..." value="">
+
+                <label for="billingAddressRequired">Billing Address Required</label>
+                <label class="switch">
+                    <input type="checkbox" id="billingAddressRequired">
+                    <span class="slider round"></span>
+                </label>
+
+                <label for="dropBrowserInfo">Drop browserInfo to escape 3D Secure</label>
+                <label class="switch">
+                    <input type="checkbox" id="dropBrowserInfo">
+                    <span class="slider round"></span>
+                </label>
+
+                <label for="nativeThreeDS">Enable 3DS Native</label>
+                <label class="switch">
+                    <input type="checkbox" id="nativeThreeDS" checked>
+                    <span class="slider round"></span>
+                </label>
+
+                <div class="input-group">
+                    <label for="shopperEmail">Shopper Email:</label>
+                    <input type="text" id="shopperEmail" value="user@test.local" placeholder="Enter shopper e-mail address">
+                </div>
+            </div>
+            <button id="start-payment" type="button">Here we go!</button>
+            <p id="flow-status" role="status" aria-live="polite"></p>
+            <p id="bin-lookup-status" aria-live="polite">Card issuing country: waiting for card details</p>
+            <div id="dropin-container"></div>
+
+            <div class="button-group">
+                <button type="button" onclick="window.location.href='../index.html'">Go Back</button>
+                <button type="button" onclick="window.location.reload();">Reload Page</button>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <h2>Debug Console</h2>
+            <div id="test-cards-container"></div>
+
+            <div class="debug-section">
+                <h3>Console Logs</h3>
+                <pre id="console-container" style="max-height: 200px; overflow-y: auto;">Console log output...</pre>
+            </div>
+            <div class="debug-section">
+                <h3>State Changes</h3>
+                <pre id="state-container">Waiting for state updates...</pre>
+            </div>
+            <div class="debug-section">
+                <h3>Payments API Logs</h3>
+                <pre id="payments-container">No payment requests yet...</pre>
+            </div>
+        </div>
+    </div>
+
+    <script src="/test-cards.js"></script>
+    <script type="module" src="./dropin-advanced-mid-page.js"></script>
+</body>
+</html>

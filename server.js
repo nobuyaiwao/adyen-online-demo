@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 
 const PROJECT_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_ROOT = path.join(PROJECT_ROOT, "src");
@@ -9,6 +10,26 @@ const API_VERSION = process.env.API_VERSION || "v71";
 const ADYEN_ENVIRONMENT = process.env.ADYEN_ENVIRONMENT || "test";
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024;
+const advancedOrders = new Map();
+const ADVANCED_ORDER_TTL_MS = 30 * 60 * 1000;
+const ADVANCED_PAYMENT_FIELDS = [
+    "paymentMethod", "browserInfo", "billingAddress", "deliveryAddress",
+    "shopperName", "shopperEmail", "telephoneNumber", "dateOfBirth",
+    "socialSecurityNumber", "installments", "storePaymentMethod", "riskData", "sdkData",
+    "bankAccount", "beneficiaryId"
+];
+const ADVANCED_CSP = [
+    "default-src 'self'",
+    "script-src 'self' https://*.adyen.com https://pay.google.com https://applepay.cdn-apple.com https://*.paypal.com https://*.payments-amazon.com https://*.ratepay.com https://*.cash.app",
+    "style-src 'self' 'unsafe-inline' https://*.adyen.com https://*.cash.app",
+    "font-src 'self' https://cash-f.squarecdn.com https://applepay.cdn-apple.com",
+    "frame-src *",
+    "img-src * data:",
+    "connect-src *",
+    "form-action *",
+    "object-src 'none'",
+    "base-uri 'self'"
+].join("; ");
 const REDACTED_LOG_VALUE = "[REDACTED]";
 const SENSITIVE_LOG_FIELDS = new Set([
     "apikey",
@@ -30,6 +51,7 @@ const SENSITIVE_LOG_FIELDS = new Set([
     "paymentdata",
     "redirectresult",
     "sessiondata",
+    "sdkdata",
     "shopperemail",
     "shoppername",
     "shopperreference",
@@ -159,6 +181,7 @@ const forwardAdyenRequest = async (
         body,
         params,
         errorMessage,
+        onSuccess,
         preserveErrorStatus = true
     }
 ) => {
@@ -193,7 +216,7 @@ const forwardAdyenRequest = async (
             return;
         }
 
-        sendJson(response, upstreamResponse.status, responseBody);
+        sendJson(response, upstreamResponse.status, onSuccess ? onSuccess(responseBody) : responseBody);
     } catch (error) {
         console.error(`Adyen request to ${upstreamPath} failed:`, error.message);
         sendJson(response, 500, { error: errorMessage });
@@ -215,6 +238,93 @@ const requestOrigin = (request) => {
 };
 
 const handleApiRequest = async (request, response, pathname) => {
+    if (request.method === "POST" && pathname === "/api/dropin-advanced/orders") {
+        const settings = await requestBody(request);
+        for (const [id, order] of advancedOrders) {
+            if (order.expiresAt <= Date.now()) advancedOrders.delete(id);
+        }
+        if (advancedOrders.size >= 1000) {
+            sendJson(response, 503, { error: "Too many demo orders" });
+            return true;
+        }
+        const order = {
+            id: randomUUID(),
+            amount: { currency: "JPY", value: 100 },
+            countryCode: "JP",
+            reference: `dropin-advanced-${randomUUID()}`,
+            merchantAccount: process.env.ADYEN_MERCHANT_ACCOUNT,
+            returnUrl: `${process.env.PUBLIC_ORIGIN || "http://localhost:3000"}/dropin-advanced/`,
+            expiresAt: Date.now() + ADVANCED_ORDER_TTL_MS,
+            shopperReference: typeof settings.shopperReference === "string" ? settings.shopperReference : "guest",
+            shopperEmail: typeof settings.shopperEmail === "string" ? settings.shopperEmail : undefined,
+            storePaymentMethod: settings.storePaymentMethod === true,
+            recurringProcessingModel: ["CardOnFile", "Subscription", "UnscheduledCardOnFile"].includes(settings.recurringProcessingModel)
+                ? settings.recurringProcessingModel : "CardOnFile",
+            dropBrowserInfo: settings.dropBrowserInfo === true,
+            nativeThreeDS: settings.nativeThreeDS === true
+        };
+        await forwardAdyenRequest(response, "POST", "paymentMethods", {
+            body: {
+                merchantAccount: order.merchantAccount,
+                amount: order.amount,
+                countryCode: order.countryCode,
+                shopperReference: order.shopperReference,
+                shopperEmail: order.shopperEmail,
+                blockedPaymentMethods: ["wechatpayQR", "wechatpayMiniProgram", "wechatpaySDK"]
+            },
+            errorMessage: "Failed to create demo order",
+            onSuccess: (paymentMethodsResponse) => {
+                order.offeredMethods = new Set([
+                    ...(paymentMethodsResponse.paymentMethods || []),
+                    ...(paymentMethodsResponse.storedPaymentMethods || [])
+                ].map(method => method.type));
+                order.storedMethodIds = new Set((paymentMethodsResponse.storedPaymentMethods || []).map(method => method.id));
+                advancedOrders.set(order.id, order);
+                return {
+                    orderId: order.id, amount: order.amount, countryCode: order.countryCode,
+                    reference: order.reference, returnUrl: order.returnUrl, paymentMethodsResponse
+                };
+            }
+        });
+        return true;
+    }
+
+    if (request.method === "POST" && pathname === "/api/dropin-advanced/payments") {
+        const input = await requestBody(request);
+        const order = advancedOrders.get(input.orderId);
+        if (!order || order.expiresAt <= Date.now()) {
+            sendJson(response, 400, { error: "Missing or expired demo order" });
+            return true;
+        }
+        const state = input.stateData;
+        if (!state || typeof state.paymentMethod?.type !== "string"
+            || !order.offeredMethods.has(state.paymentMethod.type)
+            || (state.paymentMethod.storedPaymentMethodId
+                && !order.storedMethodIds.has(state.paymentMethod.storedPaymentMethodId))) {
+            sendJson(response, 400, { error: "Payment method was not offered for this order" });
+            return true;
+        }
+        const body = Object.fromEntries(ADVANCED_PAYMENT_FIELDS
+            .filter(field => Object.hasOwn(state, field)).map(field => [field, state[field]]));
+        if (order.dropBrowserInfo) delete body.browserInfo;
+        Object.assign(body, {
+            amount: order.amount, reference: order.reference,
+            merchantAccount: order.merchantAccount, returnUrl: order.returnUrl,
+            origin: new URL(order.returnUrl).origin, channel: "Web", countryCode: order.countryCode,
+            shopperReference: order.shopperReference,
+            storePaymentMethod: order.storePaymentMethod || state.storePaymentMethod === true,
+            recurringProcessingModel: order.recurringProcessingModel,
+            shopperInteraction: state.paymentMethod.storedPaymentMethodId ? "ContAuth" : "Ecommerce"
+        });
+        if (order.nativeThreeDS) {
+            body.authenticationData = { threeDSRequestData: { nativeThreeDS: "preferred" } };
+        }
+        await forwardAdyenRequest(response, "POST", "payments", {
+            body, errorMessage: "Failed to process payment"
+        });
+        return true;
+    }
+
     if (request.method === "GET" && pathname === "/api/config") {
         sendJson(response, 200, {
             clientKey: process.env.ADYEN_CLIENT_KEY || "test_xxxxxxxxxxxxx",
@@ -409,7 +519,13 @@ const serveStaticFile = async (request, response, pathname) => {
         if ((await stat(candidate)).isDirectory()) {
             candidate = path.join(candidate, "index.html");
         }
-        const file = await readFile(candidate);
+        let file = await readFile(candidate);
+        if (candidate === path.join(STATIC_ROOT, "dropin-advanced", "index.html")) {
+            const cdnEnvironment = ["test", "live", "live-us", "live-au", "live-nea", "live-in"].includes(ADYEN_ENVIRONMENT)
+                ? ADYEN_ENVIRONMENT : "live";
+            file = Buffer.from(file.toString().replaceAll("checkoutshopper-test.cdn.adyen.com", `checkoutshopper-${cdnEnvironment}.cdn.adyen.com`));
+            response.setHeader("Content-Security-Policy", ADVANCED_CSP);
+        }
         const contentType = MIME_TYPES[path.extname(candidate)]
             || "application/octet-stream";
         response.writeHead(200, {

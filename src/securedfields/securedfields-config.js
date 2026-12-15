@@ -1,14 +1,12 @@
 // Secured Fields event handlers
 
-export function onConfigSuccess(pCallbackObj) {
+export function onConfigSuccess(pCallbackObj, component) {
     document.querySelector("#card-container").style.display = "block";
     document.querySelector(".card-input__spinner__holder").style.display = "none";
 
 
     setTimeout(() => {
-        if (window.securedFields) {
-            window.securedFields.setFocusOn("encryptedCardNumber");
-        }
+        component?.setFocusOn("encryptedCardNumber");
     }, 100);
 }
 
@@ -66,26 +64,4 @@ export function setCCErrors(pCallbackObj) {
         errorText.style.display = "none";
     }
 }
-
-export function onBinLookup(pCallbackObj) {
-    // 今回は dual branding を扱わない想定で空実装
-}
-
-export function onChangeV5(state, component) {
-    if (Object.keys(state.errors).length > 0) {
-        const errors = Object.entries(state.errors).map(([fieldType, error]) => {
-            return {
-                fieldType,
-                ...(error || { error: "", rootNode: component._node })
-            };
-        });
-        errors.forEach(setCCErrors);
-    }
-
-    // 必要に応じて状態表示など反映
-    const container = document.getElementById("state-container");
-    if (container) {
-        container.innerText = JSON.stringify(state, null, 2);
-    }
-} 
 

@@ -4,21 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Card Component (Advanced Flow)</title>
-    <!--script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.js"
+    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.js"
      integrity="sha384-bxVQwK8MZv5Nf5/TghsCZJ23F+FnlBAKG/6/8XE4SIThMQVLWys04oJ/HhJ+bXKD"
      crossorigin="anonymous"></script>
     <link rel="stylesheet"
      href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.css"
      integrity="sha384-1wJDkAPA2mYXJa7x50LZnHo7oWi5ykc0h7co761i7dtY5Wg4LPCg2i/Q6xDQX02X"
-     crossorigin="anonymous"-->
+     crossorigin="anonymous">
 
-    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/5.70.0/adyen.js"
+    <!--script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/5.70.0/adyen.js"
      crossorigin="anonymous"></script>
 
     <link rel="stylesheet"
-     href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/5.70.0/adyen.css">
+     href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/5.70.0/adyen.css"-->
 
     <link rel="stylesheet" href="/styles.css">
+    <!--link rel="stylesheet" href="securedfields/customcards.style.css"-->
     <link rel="stylesheet" href="./customcards.style.css">
 </head>
 <body>
@@ -70,6 +71,8 @@
             </div>
 
             <button id="start-payment">Here we go!</button>
+            <p id="payment-status" role="status" aria-live="polite"></p>
+            <button id="retry-details" hidden>Retry payment verification</button>
 
             <div class="payment-method">
                 <div id="card-container" class="payment-method__container">
@@ -150,8 +153,38 @@
         </div>
     </div>
 
+    <input type="hidden" name="deviceFingerPrint" id="dfvalue">
+    <script src="https://live.adyen.com/hpp/js/df.js?v=20240111"></script>
+    <script>
+        (() => {
+            if (typeof window.dfDo !== "function") {
+                console.warn("Device fingerprint (df.js): script unavailable.");
+                return;
+            }
+
+            try {
+                window.dfDo("dfvalue");
+                const deadline = Date.now() + 10000;
+                const logFingerprint = () => {
+                    const fingerprint = document.getElementById("dfvalue").value;
+                    if (fingerprint) {
+                        console.log("Device fingerprint (df.js):", fingerprint);
+                    } else if (Date.now() < deadline) {
+                        window.setTimeout(logFingerprint, 100);
+                    } else {
+                        console.warn("Device fingerprint (df.js): collection timed out.");
+                    }
+                };
+                logFingerprint();
+            } catch {
+                console.warn("Device fingerprint (df.js): collection failed.");
+            }
+        })();
+    </script>
+
     <script src="/test-cards.js"></script>
     <script type="module" src="./securedfields.js"></script>
+    <!--script type="module" src="securedfields/securedfields.js"></script-->
 </body>
 </html>
 

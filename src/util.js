@@ -31,10 +31,10 @@ export const generateReturnUrl = () => {
 
 
 // 🔹 Fetch payment methods from the backend
-export const fetchPaymentMethods = async (options) => {
+export const fetchPaymentMethods = async (options, endpoint = "/api/paymentMethods") => {
     try {
         console.log(JSON.stringify(options));
-        const response = await fetch("/api/paymentMethods", {
+        const response = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(options)
@@ -99,14 +99,14 @@ export const getClientConfig = async () => {
 };
 
 // 🔹 Process the payment request and log API calls
-export const makePayment = async (paymentData) => {
+export const makePayment = async (paymentData, endpoint = "/api/payments") => {
     console.log("Processing payment:", paymentData);
 
     try {
         // 🔹 Log the request before sending
         updatePaymentsLog("[/payments] Request", paymentData);
 
-        const response = await fetch("/api/payments", {
+        const response = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(paymentData),

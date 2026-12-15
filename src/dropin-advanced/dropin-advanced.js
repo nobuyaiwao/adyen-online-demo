@@ -1,3 +1,4 @@
+import { createPaymentCallbacks } from "./payment-callbacks.js";
 import {
     getClientConfig,
     fetchPaymentMethods,
@@ -5,8 +6,6 @@ import {
     makeDetails,
     updateStateContainer,
     updatePaymentsLog,
-    generateReference,
-    generateReturnUrl,
     handleTestCardCopying,
     overrideConsoleLog,
     setupGlobalErrorHandler
@@ -21,11 +20,6 @@ document.addEventListener("DOMContentLoaded", () => {
 // 🔹 Enable test card copying
 handleTestCardCopying();
 
-// Load shared test-cards.js
-const script = document.createElement("script");
-script.src = "/test-cards.js";
-document.body.appendChild(script);
-
 // 🔹 Function to get URL query parameters
 const getQueryParam = (param) => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -38,8 +32,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const redirectResult = getQueryParam("redirectResult");
     if (!redirectResult) return;
-
-    console.log("Redirect result detected:", redirectResult);
 
     // Hide input fields, button, and state-container
     const inputContainer = document.querySelector(".input-container");
@@ -80,14 +72,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 document.addEventListener("DOMContentLoaded", () => {
     console.log("DOM fully loaded and parsed.");
 
-    const referenceField = document.getElementById("reference");
-    const returnUrlField = document.getElementById("returnUrl");
-
-    if (referenceField && returnUrlField) {
-        const reference = generateReference();
-        referenceField.value = reference;
-        returnUrlField.placeholder = generateReturnUrl(reference);
-    }
+    document.getElementById("go-back").addEventListener("click", () => { window.location.href = "../index.html"; });
+    document.getElementById("reload-page").addEventListener("click", () => window.location.reload());
 
     const startPaymentButton = document.getElementById("start-payment");
     if (!startPaymentButton) {
@@ -96,50 +82,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     startPaymentButton.addEventListener("click", async () => {
+        if (startPaymentButton.disabled) return;
+        startPaymentButton.disabled = true;
         console.log("Here we go! button clicked.");
 
         document.querySelector(".input-container").style.display = "none";
         startPaymentButton.style.display = "none";
 
-        const countryCode = document.getElementById("countryCode")?.value || "JP";
-        const currency = document.getElementById("currency")?.value || "JPY";
-        const value = parseInt(document.getElementById("amount")?.value || "5000", 10);
-        const reference = document.getElementById("reference")?.value;
-        const returnUrl = document.getElementById("returnUrl")?.value || generateReturnUrl(reference);
-        const billingAddressRequired = document.getElementById("billingAddressRequired")?.checked ? true : false;
-        const dropBrowserInfo = document.getElementById("dropBrowserInfo")?.checked ? true : false;
-        const nativeThreeDS = document.getElementById("nativeThreeDS")?.checked ? "preferred" : undefined;
-        const storePaymentMethod = document.getElementById("storePaymentMethod")?.checked ? true : false;
-        const origin = window.location.origin;
-        const shopperReference = document.getElementById("shopperReference")?.value || "guest";
-        const shopperEmail = document.getElementById("shopperEmail")?.value || "user@test.local";
-        const recurringProcessingModel = document.getElementById("recurringProcessingModel")?.value || "CardOnFile";
-
-
-        if (isNaN(value) || value < 0) {
-            console.error("Invalid amount value. Please enter a valid number.");
-            return;
-        }
-
-        //const merchantDisplayName = "NobuyaIwaoCOM";
-
-        const pmReqConfig = {
-            countryCode,
-            amount: { currency, value },
-            blockedPaymentMethods : ["wechatpayQR","wechatpayMiniProgram","wechatpaySDK"],
-            shopperReference,
-            shopperEmail
+        const billingAddressRequired = document.getElementById("billingAddressRequired").checked;
+        const settings = {
+            shopperReference: document.getElementById("shopperReference").value || "guest",
+            shopperEmail: document.getElementById("shopperEmail").value,
+            recurringProcessingModel: document.getElementById("recurringProcessingModel").value,
+            storePaymentMethod: document.getElementById("storePaymentMethod").checked,
+            dropBrowserInfo: document.getElementById("dropBrowserInfo").checked,
+            nativeThreeDS: document.getElementById("nativeThreeDS").checked
         };
-
-        console.log("Payment request configuration:", pmReqConfig);
 
         try {
             const config = await getClientConfig();
             if (!config) throw new Error("Failed to load client config");
 
-            const paymentMethodsResponse = await fetchPaymentMethods(pmReqConfig);
-            if (!paymentMethodsResponse) throw new Error("Failed to load payment methods");
-
+            const demoOrder = await fetchPaymentMethods(settings, "/api/dropin-advanced/orders");
+            if (!demoOrder?.orderId) throw new Error("Failed to create demo order");
+            const { orderId, amount: { currency, value }, countryCode, paymentMethodsResponse } = demoOrder;
+            document.getElementById("reference").value = demoOrder.reference;
+            document.getElementById("returnUrl").value = demoOrder.returnUrl;
 
             // card configuration
             const cardConfiguration = {
@@ -244,98 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 environment: config.environment,
                 countryCode,
                 onChange: updateStateContainer,
-                onSubmit: async (state, component, actions) => {
-                    console.log('### card::onSubmit:: calling');
-
-                    try {
-                        document.getElementById("state-container").style.display = "none";
-
-                        const { browserInfo, ...rest } = state.data;
-
-                        console.log(dropBrowserInfo);
-                        const paymentsReqData = {
-                            ...(dropBrowserInfo ? rest : state.data),
-                            reference,
-                            amount: { currency, value },
-                            shopperReference,
-                            returnUrl,
-                            origin,
-                            channel: "Web",
-                            storePaymentMethod : storePaymentMethod,
-                            ...(nativeThreeDS && {
-                                authenticationData: {
-                                    threeDSRequestData: {
-                                        nativeThreeDS
-                                    }
-                                }
-                            }),
-                            recurringProcessingModel,
-                            //...(state.data.paymentMethod?.storedPaymentMethodId && { shopperInteraction: "ContAuth" })
-                            shopperInteraction: state.data.paymentMethod?.storedPaymentMethodId
-                                ? "ContAuth"
-                                : "Ecommerce"
-                        };
-
-                        const { action, resultCode } = await makePayment(paymentsReqData);
-
-                        if (!resultCode) {
-                            console.error("Payment failed, missing resultCode.");
-                            actions.reject();
-                            return;
-                        }
-
-                        console.log("Handling action:", action);
-                        actions.resolve({ resultCode, action });
-                        //actions.resolve({ });
-
-                    } catch (error) {
-                        console.error("Payment error:", error);
-                        actions.reject();
-                    }
-                },
-                onAdditionalDetails: async (state, component, actions) => {
-                    console.log("### card::onAdditionalDetails:: calling");
-                    console.log(state);
-
-                    try {
-                        const result = await makeDetails(state.data);
-
-                        if (!result.resultCode) {
-                            console.error("Additional details processing failed: Missing resultCode.");
-                            actions.reject();
-                            return;
-                        }
-
-                        const { resultCode, action, order, donationToken } = result;
-
-                        console.log("Handling additional details:", { resultCode, action, order, donationToken });
-
-                        actions.resolve({
-                            resultCode,
-                            action,
-                            order,
-                            donationToken,
-                        });
-
-                    } catch (error) {
-                        console.error("Additional details processing error:", error);
-                        actions.reject();
-                    }
-                },
-                onError: (error) => {
-                    console.log("### card::onError:: calling");
-                    console.log(error);
-                },
-                onPaymentCompleted: (result,component) => {
-                    console.log("### card::onPaymentCompleted:: calling");
-                    console.log(result);
-                    console.log(component);
-                },
-                onPaymentFailed: (result,component) => {
-                    console.log("### card::onPaymentFailed:: calling");
-                    console.log(result);
-                    console.log(component);
-                }
+                ...createPaymentCallbacks({ orderId, makePayment, makeDetails })
             };
 
             const { AdyenCheckout, Dropin } = window.AdyenWeb;
@@ -344,6 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } catch (error) {
             console.error("Error during initialization:", error);
+            document.querySelector(".input-container").style.display = "";
+            startPaymentButton.style.display = "";
+            startPaymentButton.disabled = false;
         }
     });
 });

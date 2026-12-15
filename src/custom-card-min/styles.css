@@ -1,0 +1,152 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: #00112c;
+    background: #f3f6f9;
+}
+
+.checkout {
+    max-width: 420px;
+    margin: 48px auto;
+    padding: 24px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 17, 44, 0.08);
+}
+
+h1 {
+    margin: 0 0 20px;
+    font-size: 22px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.card-fields {
+    position: relative;
+}
+
+.brand-logo {
+    position: absolute;
+    top: 30px;
+    right: 10px;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.field {
+    display: block;
+    margin-bottom: 16px;
+}
+
+.field-row {
+    display: flex;
+    gap: 12px;
+}
+
+.field-row .field {
+    flex: 1;
+}
+
+.field__label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+
+.field__input {
+    display: block;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid #b9c4c9;
+    border-radius: 6px;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field--focus .field__input {
+    border-color: #0075ff;
+    box-shadow: 0 0 0 2px rgba(0, 117, 255, 0.2);
+}
+
+.field--error .field__input {
+    border-color: #c12424;
+}
+
+.field__error {
+    display: block;
+    min-height: 16px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #c12424;
+}
+
+.dual-brand {
+    display: flex;
+    gap: 8px;
+    margin: -8px 0 16px;
+}
+
+.dual-brand__option {
+    padding: 4px 6px;
+    border: 1px solid #b9c4c9;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.dual-brand__option img {
+    display: block;
+    width: 40px;
+}
+
+.dual-brand__option[aria-pressed="true"] {
+    border-color: #0075ff;
+    box-shadow: 0 0 0 2px rgba(0, 117, 255, 0.2);
+}
+
+.pay-button {
+    width: 100%;
+    height: 46px;
+    border: 0;
+    border-radius: 6px;
+    background: #00112c;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pay-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.status {
+    min-height: 20px;
+    margin: 16px 0 0;
+    font-size: 14px;
+}
+
+.status--success {
+    color: #0a7a3e;
+}
+
+.status--error {
+    color: #c12424;
+}
+
+.restart,
+.back a {
+    color: #0075ff;
+}
+
+.back {
+    margin: 24px 0 0;
+    font-size: 14px;
+}

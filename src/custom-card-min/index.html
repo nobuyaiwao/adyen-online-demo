@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Card (Minimum)</title>
+    <link rel="icon" href="/favicon.ico?v=2">
+    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.js"
+     integrity="sha384-bxVQwK8MZv5Nf5/TghsCZJ23F+FnlBAKG/6/8XE4SIThMQVLWys04oJ/HhJ+bXKD"
+     crossorigin="anonymous"></script>
+    <link rel="stylesheet"
+     href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.8.0/adyen.css"
+     integrity="sha384-1wJDkAPA2mYXJa7x50LZnHo7oWi5ykc0h7co761i7dtY5Wg4LPCg2i/Q6xDQX02X"
+     crossorigin="anonymous">
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <main class="checkout">
+        <h1>Card payment</h1>
+
+        <div id="card-form">
+            <div id="customCard-container" class="card-fields">
+                <img id="brand-logo" class="brand-logo" width="40"
+                     src="https://checkoutshopper-test.adyen.com/checkoutshopper/images/logos/nocard.svg" alt="">
+
+                <label id="field-encryptedCardNumber" class="field">
+                    <span class="field__label">Card number</span>
+                    <span class="field__input" data-cse="encryptedCardNumber"></span>
+                    <span id="error-encryptedCardNumber" class="field__error"></span>
+                </label>
+
+                <div id="dual-brand" class="dual-brand" hidden></div>
+
+                <div class="field-row">
+                    <label id="field-encryptedExpiryDate" class="field">
+                        <span class="field__label">Expiry date</span>
+                        <span class="field__input" data-cse="encryptedExpiryDate"></span>
+                        <span id="error-encryptedExpiryDate" class="field__error"></span>
+                    </label>
+
+                    <label id="field-encryptedSecurityCode" class="field">
+                        <span id="cvc-label" class="field__label">CVC</span>
+                        <span class="field__input" data-cse="encryptedSecurityCode"></span>
+                        <span id="error-encryptedSecurityCode" class="field__error"></span>
+                    </label>
+                </div>
+            </div>
+
+            <button id="pay-button" class="pay-button" type="button" disabled>Pay</button>
+        </div>
+
+        <p id="payment-status" class="status" role="status" aria-live="polite">Loading payment form...</p>
+        <a id="restart" class="restart" href="./index.html" hidden>Start a new payment</a>
+
+        <p class="back"><a href="../index.html">Back to demos</a></p>
+    </main>
+
+    <script type="module" src="./custom-card-min.js"></script>
+</body>
+</html>

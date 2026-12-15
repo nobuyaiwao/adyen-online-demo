@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms and Purchase</title>
+    <script src="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.18.0/adyen.js"
+        integrity="sha384-ZEPvk8M++Rrf/1zMUvnfdO73cZlnj/u9oAGHSeUIIgOXoW0ZrwfyB6pBcIrhDbdd"
+        crossorigin="anonymous"></script>
+    <link rel="stylesheet"
+        href="https://checkoutshopper-live.cdn.adyen.com/checkoutshopper/sdk/6.18.0/adyen.css"
+        integrity="sha384-lCDmpxn4G68y4vohxVVEuRcbz4iZTDh1u/FLlsCV1wSbibWKs+knhLQpgzPBqap4"
+        crossorigin="anonymous">
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        body {
+            display: block;
+            min-height: 100vh;
+            padding: 32px 16px;
+            box-sizing: border-box;
+        }
+
+        .mid-page {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 28px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+        }
+
+        .mid-page h1 {
+            margin-top: 0;
+        }
+
+        .terms-copy {
+            margin: 24px 0;
+            padding: 18px;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            line-height: 1.5;
+        }
+
+        .terms-consent {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .terms-consent input {
+            margin-top: 4px;
+        }
+
+        .mid-page button:disabled {
+            background: #9aa4ad;
+            cursor: not-allowed;
+        }
+
+        #purchase-status {
+            min-height: 1.5em;
+        }
+
+        #action-container {
+            margin-top: 24px;
+        }
+    </style>
+</head>
+<body>
+    <main class="mid-page">
+        <h1>Review your purchase</h1>
+        <div id="order-summary" aria-live="polite">Loading purchase details...</div>
+
+        <section class="terms-copy" aria-labelledby="terms-title">
+            <h2 id="terms-title">Terms and conditions</h2>
+            <p>
+                This is dummy terms and conditions for the payment-flow demonstration.
+                By continuing, you confirm that the purchase details are correct and
+                agree to complete this test transaction.
+            </p>
+        </section>
+
+        <label class="terms-consent">
+            <input type="checkbox" id="terms-consent">
+            <span>I agree to the terms and conditions.</span>
+        </label>
+        <button id="purchase-button" type="button" disabled>Purchase</button>
+        <button id="use-another-card" type="button" hidden>Use another card</button>
+        <p id="purchase-status" role="status" aria-live="polite"></p>
+        <div id="action-container"></div>
+    </main>
+
+    <script type="module" src="./mid-page.js"></script>
+</body>
+</html>
